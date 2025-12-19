@@ -1,0 +1,5 @@
+--- Page 1 ---
+Hello, PyMuPDF! This is a sample PDF.
+This document contains some confidential information like 'secret_data'.
+Another line of text.
+

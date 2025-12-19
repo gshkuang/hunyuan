@@ -1,0 +1,12 @@
+torch
+torchvision
+torchaudio
+transformers
+accelerate
+sentencepiece
+protobuf
+pillow
+numpy
+pandas
+pika
+scipy

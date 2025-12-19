@@ -1,0 +1,26 @@
+version: '2.4'
+
+services:
+  ocr-gpu:
+    build: 
+      context: .
+      dockerfile: Dockerfile
+    image: hunyuan-ocr:latest
+    runtime: nvidia
+    restart: always
+    network_mode: host
+    environment:
+      - APP=exam
+      - ENV=stage
+      - CUDA_MODULE_LOADING=LAZY
+      - OCR_INFERENCE_THREADS=1
+      - OCR_HARDWARE_ENV=cuda
+      - OCR_ENABLE_INSERT_MODULE=0
+      - LOG_LEVEL=info
+      - NUM_WORKER=7
+      - RABBITMQ_USERNAME=admin
+      - RABBITMQ_PASSWORD=MQ@Meijunfeng
+      - RABBITMQ_HOST=39.185.159.246
+      - RABBITMQ_PORT=5672
+      - INPUT_QUEUE=ocr_input
+      - OUTPUT_QUEUE=ocr_output

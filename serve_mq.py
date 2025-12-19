@@ -101,22 +101,9 @@ def process_message(ch, method, properties, body):
         image = Image.open(io.BytesIO(image_data)).convert("RGB")
         width, height = image.size
 
-        # Save to temp file because evaluator.predict expects path
-        # Optimization: Modify evaluator to accept PIL Image would be better, 
-        # but for now we stick to existing API to avoid breaking changes if not needed.
-        # Actually, let's look at evaluate_allv2.py again. 
-        # HunyuanEvaluator.predict takes image_path, opens it.
-        # We can create a temp file.
-        temp_path = f"/tmp/{msg_id}.jpg"
-        image.save(temp_path)
-
         # Predict
         logger.info(f"Processing image {msg_id}...")
-        result_raw = evaluator.predict(temp_path)
-        
-        # Clean up
-        if os.path.exists(temp_path):
-            os.remove(temp_path)
+        result_raw = evaluator.predict(image)
 
         # Format Output
         # The raw result is in result_raw['text']

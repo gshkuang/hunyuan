@@ -1,7 +1,7 @@
 torch
 torchvision
 torchaudio
-transformers
+git+https://github.com/huggingface/transformers.git@82a06db
 accelerate
 sentencepiece
 protobuf

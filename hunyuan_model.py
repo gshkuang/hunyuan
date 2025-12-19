@@ -49,7 +49,7 @@ class HunyuanEvaluator:
                 return text[:n - length * (count - 1)]
         return text
 
-    def resize_image(self, image, max_pixels=2000000):
+    def resize_image(self, image, max_pixels=1000000):
         width, height = image.size
         num_pixels = width * height
         if num_pixels > max_pixels:
@@ -63,21 +63,27 @@ class HunyuanEvaluator:
     def load(self):
         print(f"Loading Hunyuan model from {self.model_path}...")
         try:
-            # Load config first to be safe
-            # config = AutoConfig.from_pretrained(self.model_path, trust_remote_code=True)
-            
             self.processor = AutoProcessor.from_pretrained(self.model_path, trust_remote_code=True)
             
-            # Try AutoModelForVision2Seq without device_map="auto" to avoid accelerate dependency issues if any
+            # Use 'sdpa' for better performance if flash-attn is not installed
+            # 'sdpa' is PyTorch's built-in optimized attention (includes FlashAttention kernels)
             self.model = HunYuanVLForConditionalGeneration.from_pretrained(
                 self.model_path,
                 trust_remote_code=True,
                 torch_dtype=torch.bfloat16,
-                attn_implementation="eager"
+                attn_implementation="sdpa"
             )
             if torch.cuda.is_available():
                 self.model.to('cuda')
             
+            # Optional: compile the model for faster inference
+            # try:
+            #     print("Compiling model...")
+            #     self.model = torch.compile(self.model)
+            #     print("Model compiled.")
+            # except Exception as e:
+            #     print(f"Model compilation failed: {e}")
+
             print("Hunyuan model loaded successfully.")
                 
         except Exception as e:
@@ -89,7 +95,7 @@ class HunyuanEvaluator:
                     self.model_path,
                     trust_remote_code=True,
                     torch_dtype=torch.bfloat16,
-                    attn_implementation="eager"
+                    attn_implementation="sdpa"
                 )
                 if torch.cuda.is_available():
                     self.model.to('cuda')
@@ -98,7 +104,7 @@ class HunyuanEvaluator:
                 print(f"Failed to load model: {e2}")
                 self.model = None 
 
-    def predict(self, image_path):
+    def predict(self, image_input):
         if self.model is None:
              return {
                 'text': "Error: Model not loaded",
@@ -107,10 +113,15 @@ class HunyuanEvaluator:
             }
 
         start_time = time.time()
-        reset_vram()
+        # Only reset VRAM if absolutely necessary, it's very slow
+        # reset_vram() 
         
         try:
-            image = Image.open(image_path).convert("RGB")
+            if isinstance(image_input, str):
+                image = Image.open(image_input).convert("RGB")
+            else:
+                image = image_input.convert("RGB")
+
             image = self.resize_image(image)
             prompt = "检测并识别图片中的文字，将文本坐标格式化输出。"
             
@@ -127,7 +138,9 @@ class HunyuanEvaluator:
             inputs = {k: v.to(self.model.device) for k, v in inputs.items()}
             
             with torch.no_grad():
-                generated_ids = self.model.generate(**inputs, max_new_tokens=4096, do_sample=False)
+                # For CET-4/6 essays, 2048 tokens are sufficient to cover text and coordinates, 
+                # while preventing excessive latency from potential runaway generation.
+                generated_ids = self.model.generate(**inputs, max_new_tokens=2048, do_sample=False, use_cache=True)
                 
             generated_ids_trimmed = [
                 out_ids[len(in_ids):] for in_ids, out_ids in zip(inputs["input_ids"], generated_ids)
